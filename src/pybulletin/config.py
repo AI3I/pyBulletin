@@ -178,6 +178,9 @@ class ForwardNeighborConfig:
     # Default outbound window: midnight to 6 a.m. Eastern, every two hours.
     schedule: str = "0 0,2,4 * * *"
     schedule_timezone: str = "America/New_York"
+    # Allow an occasional empty connect to collect mail from a passive peer.
+    # 0 means scheduled connects require outbound mail.
+    reverse_poll_hours: int = 0
     # Bulletin address prefixes accepted from/sent to this neighbor
     categories: list[str] = field(default_factory=lambda: ["WW"])
     bin_mode: bool = False
@@ -392,6 +395,8 @@ def _build_neighbor(d: dict) -> ForwardNeighborConfig:
     elif "schedule" in d:
         # Schedules saved before timezone support were always interpreted as UTC.
         object.__setattr__(c, "schedule_timezone", "UTC")
+    if "reverse_poll_hours" in d:
+        object.__setattr__(c, "reverse_poll_hours", max(0, int(d["reverse_poll_hours"])))
     if "categories" in d:
         object.__setattr__(c, "categories", [str(x).upper() for x in d["categories"]])
     if "bin_mode" in d:
@@ -511,6 +516,7 @@ def save_config(config: AppConfig, path: str) -> None:
         lines.append(f'protocol   = "{n.protocol}"\n')
         lines.append(f'schedule   = "{n.schedule}"\n')
         lines.append(f'schedule_timezone = "{n.schedule_timezone}"\n')
+        lines.append(f'reverse_poll_hours = {n.reverse_poll_hours}\n')
         cats = ", ".join(f'"{c}"' for c in n.categories)
         lines.append(f'categories = [{cats}]\n')
         lines.append(f'bin_mode   = {"true" if n.bin_mode else "false"}\n')

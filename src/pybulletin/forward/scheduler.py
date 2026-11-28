@@ -9,13 +9,14 @@ Usage (one-shot)::
     scheduler = ForwardScheduler(cfg, store)
     sent, received = await scheduler.run_once()
 
-The scheduler respects each neighbor's ``schedule`` cron expression (UTC).
+The scheduler respects each neighbor's ``schedule`` cron expression and timezone.
 Disabled neighbors (``enabled = false``) are always skipped.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from .cron import matches as cron_matches, valid as valid_schedule, valid_timezone
@@ -84,12 +85,23 @@ class ForwardScheduler:
             return 0, 0
 
         total_sent = total_received = 0
+        now = datetime.now(timezone.utc)
+        runtime = {state.call.upper(): state for state in await self._store.list_neighbors()}
 
         for neighbor in neighbors:
-            if not cron_matches(neighbor.schedule, timezone_name=neighbor.schedule_timezone):
+            if not cron_matches(neighbor.schedule, now, timezone_name=neighbor.schedule_timezone):
                 LOG.debug("scheduler: %s — schedule %r does not match now, skipping",
                           neighbor.call, neighbor.schedule)
                 continue
+
+            pending = await self._store.pending_delivery_counts(neighbors, self._cfg.node.node_call)
+            if not pending.get(neighbor.call.upper(), 0):
+                hours = neighbor.reverse_poll_hours
+                previous = runtime.get(neighbor.call.upper())
+                last_attempt = previous.last_connect_at if previous else None
+                if hours <= 0 or (last_attempt and (now - last_attempt).total_seconds() < hours * 3600):
+                    LOG.debug("scheduler: %s has no pending mail; skipping empty poll", neighbor.call)
+                    continue
 
             LOG.info("scheduler: initiating session with %s", neighbor.call)
             try:

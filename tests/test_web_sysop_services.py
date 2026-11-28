@@ -60,6 +60,12 @@ async def test_neighbor_rejects_invalid_schedule_without_saving(configured_app):
     assert load_config(str(base)).forward.neighbors == []
     response = await app.handle_request(_request(
         "POST", "/api/neighbors", session.token,
+        {"call": "W3BBS", "address": "W3BBS", "reverse_poll_hours": 169},
+    ))
+    assert response.status == 400
+    assert load_config(str(base)).forward.neighbors == []
+    response = await app.handle_request(_request(
+        "POST", "/api/neighbors", session.token,
         {"call": "W3BBS", "address": "W3BBS", "schedule_timezone": "Mars/Olympus_Mons"},
     ))
     assert response.status == 400
@@ -134,3 +140,35 @@ async def test_sysop_message_hold_release_and_recent_listing(configured_app, sto
     await store.kill_message(ids[-1])
     assert (await app.handle_request(_request("POST", f"/api/messages/{ids[-1]}/hold", session.token))).status == 409
     assert (await store.get_message(ids[-1])).status == STATUS_KILLED
+
+
+@pytest.mark.asyncio
+async def test_sysop_message_route_preview_tracks_delivery_and_hold(configured_app, store):
+    app, base = configured_app
+    session = await app._sessions.create("N0SYS", PRIV_SYSOP)
+    response = await app.handle_request(_request(
+        "POST", "/api/neighbors", session.token,
+        {"call": "W3BBS", "address": "W3BBS", "reverse_poll_hours": 24},
+    ))
+    assert response.status == 201
+    assert load_config(str(base)).forward.neighbors[0].reverse_poll_hours == 24
+    neighbors = await app.handle_request(_request("GET", "/api/neighbors", session.token))
+    assert json.loads(neighbors.body)[0]["reverse_poll_hours"] == 24
+
+    msg_id = await store.insert_message(Message(
+        from_call="N0SYS", to_call="W1AW", at_bbs="W3BBS", subject="Route test",
+    ))
+
+    async def preview():
+        response = await app.handle_request(_request("GET", f"/api/messages/{msg_id}", session.token))
+        return json.loads(response.body)["route_preview"]
+
+    queued = await preview()
+    assert queued["neighbors"] == [{"call": "W3BBS", "delivered": False}]
+    assert "Queued" in queued["reason"]
+    await store.mark_delivered(msg_id, "W3BBS")
+    delivered = await preview()
+    assert delivered["neighbors"][0]["delivered"] is True
+    assert "Already delivered" in delivered["reason"]
+    await store.hold_message(msg_id)
+    assert "Held" in (await preview())["reason"]

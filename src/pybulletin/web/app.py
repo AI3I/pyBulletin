@@ -407,7 +407,40 @@ class WebApp:
                 return HTTPResponse.forbidden()
         if msg.msg_type == MSG_PRIVATE and msg.status == STATUS_NEW:
             await self._store.mark_read(msg_id, sess.call)
-        return HTTPResponse.json(_msg_detail(msg))
+        detail = _msg_detail(msg)
+        if sess.is_sysop:
+            detail["route_preview"] = await self._route_preview(msg)
+        return HTTPResponse.json(detail)
+
+    async def _route_preview(self, msg: Message) -> dict:
+        """Explain the current forwarding choice without changing message state."""
+        from ..forward.routes import matching_neighbors
+
+        cfg = self._latest_config()
+        address = msg.at_bbs or (msg.to_call if msg.msg_type in (MSG_BULLETIN, MSG_NTS) else "")
+        matches = matching_neighbors(
+            msg, cfg.forward.neighbors, node_call=cfg.node.node_call,
+        )
+        routes = []
+        for neighbor in matches:
+            delivered = msg.id in await self._store.delivered_message_ids(neighbor.call)
+            routes.append({"call": neighbor.call, "delivered": delivered})
+
+        if msg.status == "H":
+            reason = "Held for SYSOP review; forwarding paused."
+        elif msg.status == STATUS_KILLED:
+            reason = "Killed messages are not forwarded."
+        elif not cfg.forward.enabled:
+            reason = "Forwarding is disabled."
+        elif not address:
+            reason = "No @BBS address; private mail remains local."
+        elif not routes:
+            reason = "No enabled neighbor matches this address and path."
+        elif all(route["delivered"] for route in routes):
+            reason = "Already delivered to every matching neighbor."
+        else:
+            reason = "Queued for the matching neighbor(s)."
+        return {"address": address, "reason": reason, "neighbors": routes}
 
     async def _send_message(self, req: HTTPRequest, sess) -> HTTPResponse:
         if sess is None:
@@ -626,6 +659,7 @@ class WebApp:
                 "protocol":   cfg.protocol,
                 "schedule":   cfg.schedule,
                 "schedule_timezone": cfg.schedule_timezone,
+                "reverse_poll_hours": cfg.reverse_poll_hours,
                 "categories": cfg.categories,
                 "bin_mode":   cfg.bin_mode,
                 "enabled":    cfg.enabled,
@@ -671,6 +705,13 @@ class WebApp:
             from ..forward.cron import valid_timezone
             if not valid_timezone(str(body["schedule_timezone"])):
                 return HTTPResponse.bad_request("Invalid schedule timezone")
+        if "reverse_poll_hours" in body:
+            try:
+                poll_hours = int(body["reverse_poll_hours"])
+            except (TypeError, ValueError):
+                return HTTPResponse.bad_request("Invalid reverse poll interval")
+            if not 0 <= poll_hours <= 168:
+                return HTTPResponse.bad_request("Reverse poll interval must be 0 to 168 hours")
         from ..config import ForwardNeighborConfig
         n = ForwardNeighborConfig()
         object.__setattr__(n, "call", call)
@@ -683,6 +724,8 @@ class WebApp:
             object.__setattr__(n, "bin_mode", bool(body["bin_mode"]))
         if "enabled" in body:
             object.__setattr__(n, "enabled", bool(body["enabled"]))
+        if "reverse_poll_hours" in body:
+            object.__setattr__(n, "reverse_poll_hours", poll_hours)
         def add(cfg):
             if any(existing.call == call for existing in cfg.forward.neighbors):
                 raise ValueError(f"Neighbor {call} already exists")
@@ -711,6 +754,13 @@ class WebApp:
             from ..forward.cron import valid_timezone
             if not valid_timezone(str(body["schedule_timezone"])):
                 return HTTPResponse.bad_request("Invalid schedule timezone")
+        if "reverse_poll_hours" in body:
+            try:
+                poll_hours = int(body["reverse_poll_hours"])
+            except (TypeError, ValueError):
+                return HTTPResponse.bad_request("Invalid reverse poll interval")
+            if not 0 <= poll_hours <= 168:
+                return HTTPResponse.bad_request("Reverse poll interval must be 0 to 168 hours")
         def update(cfg):
             n = next((x for x in cfg.forward.neighbors if x.call == call), None)
             if n is None:
@@ -728,6 +778,8 @@ class WebApp:
                 object.__setattr__(n, "bin_mode", bool(body["bin_mode"]))
             if "enabled" in body:
                 object.__setattr__(n, "enabled", bool(body["enabled"]))
+            if "reverse_poll_hours" in body:
+                object.__setattr__(n, "reverse_poll_hours", poll_hours)
         try:
             await self._change_config(update)
         except ValueError:

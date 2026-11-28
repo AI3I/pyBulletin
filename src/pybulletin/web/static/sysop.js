@@ -278,6 +278,11 @@ async function readMessage(id) {
       `<strong>Size   :</strong> ${msg.size} bytes&nbsp;&nbsp;` +
       `<strong>Status :</strong> ${escHtml(msg.status)}` +
       editNote;
+    const preview = msg.route_preview;
+    const routeLines = preview?.neighbors?.map(n => `${n.call}: ${n.delivered ? "delivered" : "pending"}`) || [];
+    document.getElementById("read-route").textContent = preview
+      ? `Forwarding: ${preview.reason}${routeLines.length ? "\n" + routeLines.join(" · ") : ""}`
+      : "";
     document.getElementById("read-body").textContent = msg.body;
     // Pre-populate edit form fields
     document.getElementById("edit-subject").value = msg.subject;
@@ -540,7 +545,7 @@ function renderNeighbors(nbrs) {
       <td class="call">${call}</td>
       <td class="mono dim">${escHtml(n.address||"—")}</td>
       <td class="mono dim">${escHtml(n.protocol||"—")}</td>
-      <td class="mono dim" style="font-size:.7rem">${escHtml(n.schedule||"—")}<br>${escHtml(n.schedule_timezone||"UTC")}</td>
+      <td class="mono dim" style="font-size:.7rem">${escHtml(n.schedule||"—")}<br>${escHtml(n.schedule_timezone||"UTC")}<br>${n.reverse_poll_hours ? `Empty poll: ${n.reverse_poll_hours}h` : "Pending only"}</td>
       <td class="mono dim">${escHtml(cats)}</td>
       <td><span class="dot ${n.last_error ? 'dot-red' : dot}"></span> ${status}<br><small>${n.pending} pending</small>${n.last_error ? `<br><small title="${escHtml(n.last_error)}">${escHtml(n.last_error)}</small>` : ''}</td>
       <td class="mono">${n.msgs_sent}</td>
@@ -575,6 +580,7 @@ function toggleAddNeighbor() {
     document.getElementById("nbr-inbound-host").value = "";
     document.getElementById("nbr-schedule").value = "0 0,2,4 * * *";
     document.getElementById("nbr-schedule-timezone").value = "America/New_York";
+    document.getElementById("nbr-reverse-poll-hours").value = "0";
     document.getElementById("nbr-categories").value = "WW";
     document.getElementById("nbr-binmode").value = "false";
     document.getElementById("nbr-enabled").value = "true";
@@ -596,6 +602,7 @@ function editNeighbor(n) {
   document.getElementById("nbr-inbound-host").value = n.inbound_host || "";
   document.getElementById("nbr-schedule").value = n.schedule || "0 0,2,4 * * *";
   document.getElementById("nbr-schedule-timezone").value = n.schedule_timezone || "UTC";
+  document.getElementById("nbr-reverse-poll-hours").value = String(n.reverse_poll_hours ?? 0);
   document.getElementById("nbr-categories").value = Array.isArray(n.categories) ? n.categories.join(" ") : "";
   document.getElementById("nbr-binmode").value = "false";
   document.getElementById("nbr-enabled").value = n.enabled ? "true" : "false";
@@ -613,6 +620,7 @@ async function saveNeighbor() {
   const protocol  = document.getElementById("nbr-protocol").value;
   const schedule  = document.getElementById("nbr-schedule").value.trim();
   const schedule_timezone = document.getElementById("nbr-schedule-timezone").value.trim();
+  const reverse_poll_hours = Number(document.getElementById("nbr-reverse-poll-hours").value);
   const catStr    = document.getElementById("nbr-categories").value.trim().toUpperCase();
   const categories= catStr ? catStr.split(/\s+/) : ["WW"];
   const bin_mode  = document.getElementById("nbr-binmode").value === "true";
@@ -621,8 +629,11 @@ async function saveNeighbor() {
   if (!call) { toast("Callsign required.", "error"); return; }
   if (!address) { toast("Address required.", "error"); return; }
   if (!schedule_timezone) { toast("Schedule timezone required.", "error"); return; }
+  if (!Number.isInteger(reverse_poll_hours) || reverse_poll_hours < 0 || reverse_poll_hours > 168) {
+    toast("Reverse poll must be 0 to 168 hours.", "error"); return;
+  }
 
-  const body = { address, login_user, inbound_host, protocol, schedule, schedule_timezone, categories, bin_mode, enabled };
+  const body = { address, login_user, inbound_host, protocol, schedule, schedule_timezone, reverse_poll_hours, categories, bin_mode, enabled };
   if (login_password) body.login_password = login_password;
 
   try {

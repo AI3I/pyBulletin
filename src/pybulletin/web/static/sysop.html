@@ -198,6 +198,7 @@
       <button class="btn btn-danger btn-sm" id="read-kill-btn" onclick="killCurrentMsg()">Kill</button>
     </div>
     <div class="msg-header" id="read-header"></div>
+    <div class="msg-header" id="read-route" style="margin-top:.6rem"></div>
     <!-- Edit form (hidden until Edit clicked) -->
     <div id="msg-edit-form" style="display:none;margin-top:.75rem">
       <div class="form-row">
@@ -359,6 +360,10 @@
       <div class="form-row" style="flex:2">
         <label>Schedule timezone</label>
         <input type="text" id="nbr-schedule-timezone" placeholder="America/New_York">
+      </div>
+      <div class="form-row">
+        <label>Reverse poll (hours; 0 = only connect with pending mail)</label>
+        <input type="number" id="nbr-reverse-poll-hours" min="0" max="168" value="0">
       </div>
       <div class="form-row" style="flex:2">
         <label>Route areas (space-separated @ addresses; WW matches all)</label>

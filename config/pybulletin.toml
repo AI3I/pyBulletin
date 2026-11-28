@@ -109,6 +109,7 @@ allow_unknown_peers = false  # only enabled, configured neighbors may forward in
 # protocol   = "ascii"               # FBB ASCII forwarding
 # schedule   = "0 0,2,4 * * *"      # midnight, 2 a.m., 4 a.m. in schedule_timezone
 # schedule_timezone = "America/New_York"
+# reverse_poll_hours = 0             # 0 = connect only when outbound mail is pending
 # categories = ["WW", "NA", "US"]   # bulletin prefixes to exchange
 # bin_mode   = false
 # enabled    = true

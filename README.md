@@ -424,6 +424,7 @@ address    = "w1bbs.example.net:6301"
 protocol   = "b0"
 schedule   = "0 0,2,4 * * *" # overnight, every two hours
 schedule_timezone = "America/New_York"
+reverse_poll_hours = 0 # 0 = skip scheduled connects when no mail is queued
 categories = ["WW", "USA.NA"] # matching @ address areas; WW catches all
 enabled    = true
 ```
@@ -585,6 +586,12 @@ or manually with the `F` command. New neighbors default to midnight, 2 a.m.,
 and 4 a.m. in `America/New_York`; set `schedule_timezone` to another IANA
 timezone if needed. Existing schedules without a timezone remain UTC.
 Invalid schedules do not initiate connections.
+Scheduled connects run only when mail is queued for the neighbor. Set
+`reverse_poll_hours` to a value from 1 to 168 to also check a neighbor for
+incoming mail at that interval when no outbound mail is pending. The default
+is `0`, which disables empty polls. Manual **Connect RF** and `F` always
+initiate a session. The SYSOP message reader previews the matching route and
+delivery state for each neighbor.
 The SYSOP neighbor list also has a **Connect RF** action for neighbors whose
 address is an AX.25 callsign. The web service sends that request to the core
 service, which owns the KISS link and AX.25 router. Restart the core service

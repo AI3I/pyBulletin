@@ -424,6 +424,7 @@ td.call  { font-family: var(--mono); color: var(--accent); font-size: var(--text
   line-height: 1.9;
 }
 .msg-header strong { color: var(--text); }
+#read-route { white-space: pre-wrap; }
 .msg-body {
   font-family: var(--mono);
   font-size: var(--text-xs);
