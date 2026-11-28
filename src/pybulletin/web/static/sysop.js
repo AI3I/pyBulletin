@@ -540,7 +540,7 @@ function renderNeighbors(nbrs) {
       <td class="call">${call}</td>
       <td class="mono dim">${escHtml(n.address||"—")}</td>
       <td class="mono dim">${escHtml(n.protocol||"—")}</td>
-      <td class="mono dim" style="font-size:.7rem">${escHtml(n.schedule||"—")}</td>
+      <td class="mono dim" style="font-size:.7rem">${escHtml(n.schedule||"—")}<br>${escHtml(n.schedule_timezone||"UTC")}</td>
       <td class="mono dim">${escHtml(cats)}</td>
       <td><span class="dot ${n.last_error ? 'dot-red' : dot}"></span> ${status}<br><small>${n.pending} pending</small>${n.last_error ? `<br><small title="${escHtml(n.last_error)}">${escHtml(n.last_error)}</small>` : ''}</td>
       <td class="mono">${n.msgs_sent}</td>
@@ -573,7 +573,8 @@ function toggleAddNeighbor() {
     document.getElementById("nbr-login-password").value = "";
     document.getElementById("nbr-protocol").value = "ascii";
     document.getElementById("nbr-inbound-host").value = "";
-    document.getElementById("nbr-schedule").value = "0 */2 * * *";
+    document.getElementById("nbr-schedule").value = "0 0,2,4 * * *";
+    document.getElementById("nbr-schedule-timezone").value = "America/New_York";
     document.getElementById("nbr-categories").value = "WW";
     document.getElementById("nbr-binmode").value = "false";
     document.getElementById("nbr-enabled").value = "true";
@@ -593,7 +594,8 @@ function editNeighbor(n) {
   document.getElementById("nbr-login-password").value = "";
   document.getElementById("nbr-protocol").value = n.protocol || "ascii";
   document.getElementById("nbr-inbound-host").value = n.inbound_host || "";
-  document.getElementById("nbr-schedule").value = n.schedule || "0 */2 * * *";
+  document.getElementById("nbr-schedule").value = n.schedule || "0 0,2,4 * * *";
+  document.getElementById("nbr-schedule-timezone").value = n.schedule_timezone || "UTC";
   document.getElementById("nbr-categories").value = Array.isArray(n.categories) ? n.categories.join(" ") : "";
   document.getElementById("nbr-binmode").value = "false";
   document.getElementById("nbr-enabled").value = n.enabled ? "true" : "false";
@@ -610,6 +612,7 @@ async function saveNeighbor() {
   const inbound_host = document.getElementById("nbr-inbound-host").value.trim();
   const protocol  = document.getElementById("nbr-protocol").value;
   const schedule  = document.getElementById("nbr-schedule").value.trim();
+  const schedule_timezone = document.getElementById("nbr-schedule-timezone").value.trim();
   const catStr    = document.getElementById("nbr-categories").value.trim().toUpperCase();
   const categories= catStr ? catStr.split(/\s+/) : ["WW"];
   const bin_mode  = document.getElementById("nbr-binmode").value === "true";
@@ -617,8 +620,9 @@ async function saveNeighbor() {
 
   if (!call) { toast("Callsign required.", "error"); return; }
   if (!address) { toast("Address required.", "error"); return; }
+  if (!schedule_timezone) { toast("Schedule timezone required.", "error"); return; }
 
-  const body = { address, login_user, inbound_host, protocol, schedule, categories, bin_mode, enabled };
+  const body = { address, login_user, inbound_host, protocol, schedule, schedule_timezone, categories, bin_mode, enabled };
   if (login_password) body.login_password = login_password;
 
   try {

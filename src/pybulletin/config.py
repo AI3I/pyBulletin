@@ -175,8 +175,9 @@ class ForwardNeighborConfig:
     inbound_host: str = ""
     # Active wire format. Legacy b1/b2 values are read but ASCII is used.
     protocol: str = "ascii"
-    # Cron expression for when to initiate forwarding (UTC)
-    schedule: str = "0 */2 * * *"
+    # Default outbound window: midnight to 6 a.m. Eastern, every two hours.
+    schedule: str = "0 0,2,4 * * *"
+    schedule_timezone: str = "America/New_York"
     # Bulletin address prefixes accepted from/sent to this neighbor
     categories: list[str] = field(default_factory=lambda: ["WW"])
     bin_mode: bool = False
@@ -386,6 +387,11 @@ def _build_neighbor(d: dict) -> ForwardNeighborConfig:
         object.__setattr__(c, "protocol", str(d["protocol"]).lower())
     if "schedule" in d:
         object.__setattr__(c, "schedule", str(d["schedule"]))
+    if "schedule_timezone" in d:
+        object.__setattr__(c, "schedule_timezone", str(d["schedule_timezone"]))
+    elif "schedule" in d:
+        # Schedules saved before timezone support were always interpreted as UTC.
+        object.__setattr__(c, "schedule_timezone", "UTC")
     if "categories" in d:
         object.__setattr__(c, "categories", [str(x).upper() for x in d["categories"]])
     if "bin_mode" in d:
@@ -504,6 +510,7 @@ def save_config(config: AppConfig, path: str) -> None:
         lines.append(f'inbound_host = "{n.inbound_host}"\n')
         lines.append(f'protocol   = "{n.protocol}"\n')
         lines.append(f'schedule   = "{n.schedule}"\n')
+        lines.append(f'schedule_timezone = "{n.schedule_timezone}"\n')
         cats = ", ".join(f'"{c}"' for c in n.categories)
         lines.append(f'categories = [{cats}]\n')
         lines.append(f'bin_mode   = {"true" if n.bin_mode else "false"}\n')

@@ -335,10 +335,35 @@ async def test_send_private_no_args_prompts(fake_session):
 
 
 async def test_send_private_with_dest(fake_session, store):
-    fake_session.push_input("Test subject", "Hello", "/EX")
+    fake_session.push_input("", "Test subject", "Hello", "/EX")
     await _dispatch(fake_session, "S K9DEST")
     msgs = await store.list_messages(to_call="K9DEST")
     assert any(m.to_call == "K9DEST" for m in msgs)
+
+
+async def test_send_private_to_multiple_recipients_uses_independent_messages(fake_session, store):
+    fake_session.push_input("W3HOME", "Group subject", "Hello all", "/EX")
+    out = await _dispatch(fake_session, "S K9ONE,W2TWO@W2BBS,K9ONE")
+    msgs = await store.list_messages()
+    assert len(msgs) == 2
+    assert [(m.to_call, m.at_bbs) for m in msgs] == [
+        ("K9ONE", "W3HOME"), ("W2TWO", "W2BBS"),
+    ]
+    assert len({m.bid for m in msgs}) == 2
+    assert all(m.subject == "Group subject" and m.body == "Hello all" for m in msgs)
+    assert "2 private messages saved" in out
+
+
+async def test_send_private_rejects_bad_recipient_list_before_composing(fake_session, store):
+    out = await _dispatch(fake_session, "S K9ONE,,W2TWO")
+    assert "Invalid recipient" in out
+    assert await store.list_messages() == []
+
+
+async def test_send_private_abort_leaves_no_copies(fake_session, store):
+    fake_session.push_input("", "Group subject", "/AB")
+    await _dispatch(fake_session, "S K9ONE,W2TWO")
+    assert await store.list_messages() == []
 
 
 # ---------------------------------------------------------------------------
@@ -368,11 +393,11 @@ async def test_reply_no_args_shows_usage(fake_session):
 
 async def test_reply_to_message(fake_session, store):
     msg_id = await store.insert_message(_msg(
-        to="W1TEST", from_="K9SENDER", subject="Original"
+        to="W1TEST", from_="K9SEND", subject="Original"
     ))
-    fake_session.push_input("Reply body", "/EX")
+    fake_session.push_input("", "Reply body", "/EX")
     await _dispatch(fake_session, f"RP {msg_id}")
-    msgs = await store.list_messages(to_call="K9SENDER")
+    msgs = await store.list_messages(to_call="K9SEND")
     assert any("Re:" in m.subject for m in msgs)
 
 

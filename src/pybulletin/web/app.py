@@ -625,6 +625,7 @@ class WebApp:
                 "inbound_host": cfg.inbound_host,
                 "protocol":   cfg.protocol,
                 "schedule":   cfg.schedule,
+                "schedule_timezone": cfg.schedule_timezone,
                 "categories": cfg.categories,
                 "bin_mode":   cfg.bin_mode,
                 "enabled":    cfg.enabled,
@@ -662,10 +663,18 @@ class WebApp:
         call = str(body.get("call", "")).strip().upper()
         if not call:
             return HTTPResponse.bad_request("call required")
+        if "schedule" in body:
+            from ..forward.cron import valid as valid_schedule
+            if not valid_schedule(str(body["schedule"])):
+                return HTTPResponse.bad_request("Invalid five-field forward schedule")
+        if "schedule_timezone" in body:
+            from ..forward.cron import valid_timezone
+            if not valid_timezone(str(body["schedule_timezone"])):
+                return HTTPResponse.bad_request("Invalid schedule timezone")
         from ..config import ForwardNeighborConfig
         n = ForwardNeighborConfig()
         object.__setattr__(n, "call", call)
-        for field in ("address", "inbound_host", "protocol", "schedule", "login_user", "login_password"):
+        for field in ("address", "inbound_host", "protocol", "schedule", "schedule_timezone", "login_user", "login_password"):
             if field in body:
                 object.__setattr__(n, field, str(body[field]))
         if "categories" in body:
@@ -694,11 +703,19 @@ class WebApp:
             body = json.loads(req.body)
         except json.JSONDecodeError:
             return HTTPResponse.bad_request("Invalid JSON")
+        if "schedule" in body:
+            from ..forward.cron import valid as valid_schedule
+            if not valid_schedule(str(body["schedule"])):
+                return HTTPResponse.bad_request("Invalid five-field forward schedule")
+        if "schedule_timezone" in body:
+            from ..forward.cron import valid_timezone
+            if not valid_timezone(str(body["schedule_timezone"])):
+                return HTTPResponse.bad_request("Invalid schedule timezone")
         def update(cfg):
             n = next((x for x in cfg.forward.neighbors if x.call == call), None)
             if n is None:
                 raise ValueError("neighbor not found")
-            for field in ("address", "inbound_host", "protocol", "schedule", "login_user"):
+            for field in ("address", "inbound_host", "protocol", "schedule", "schedule_timezone", "login_user"):
                 if field in body:
                     object.__setattr__(n, field, str(body[field]))
             if body.get("login_password"):

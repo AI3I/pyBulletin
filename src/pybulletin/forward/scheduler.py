@@ -18,7 +18,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
-from .cron import matches as cron_matches
+from .cron import matches as cron_matches, valid as valid_schedule, valid_timezone
 from .session import ForwardSession
 
 if TYPE_CHECKING:
@@ -36,6 +36,15 @@ class ForwardScheduler:
         self._store = store
         self._router = router
         self._session_lock = asyncio.Lock()
+        for neighbor in cfg.forward.neighbors:
+            if neighbor.enabled and (
+                not valid_schedule(neighbor.schedule)
+                or not valid_timezone(neighbor.schedule_timezone)
+            ):
+                LOG.warning(
+                    "scheduler: %s has an invalid schedule or timezone; outbound connects disabled",
+                    neighbor.call,
+                )
 
     async def connect_now(self, call: str) -> tuple[int, int]:
         """Run one configured peer now, serializing with scheduled sessions."""
@@ -77,7 +86,7 @@ class ForwardScheduler:
         total_sent = total_received = 0
 
         for neighbor in neighbors:
-            if not cron_matches(neighbor.schedule):
+            if not cron_matches(neighbor.schedule, timezone_name=neighbor.schedule_timezone):
                 LOG.debug("scheduler: %s — schedule %r does not match now, skipping",
                           neighbor.call, neighbor.schedule)
                 continue

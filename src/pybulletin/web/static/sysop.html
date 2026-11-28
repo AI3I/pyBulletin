@@ -353,8 +353,12 @@
         <input type="text" id="nbr-inbound-host" placeholder="192.168.1.10">
       </div>
       <div class="form-row" style="flex:2">
-        <label>Schedule (cron, UTC)</label>
-        <input type="text" id="nbr-schedule" placeholder="0 */2 * * *">
+        <label>Schedule (5-field cron)</label>
+        <input type="text" id="nbr-schedule" placeholder="0 0,2,4 * * *">
+      </div>
+      <div class="form-row" style="flex:2">
+        <label>Schedule timezone</label>
+        <input type="text" id="nbr-schedule-timezone" placeholder="America/New_York">
       </div>
       <div class="form-row" style="flex:2">
         <label>Route areas (space-separated @ addresses; WW matches all)</label>
@@ -379,7 +383,7 @@
       <button class="btn btn-primary btn-sm" id="nbr-save-btn" onclick="saveNeighbor()">Save</button>
       <button class="btn btn-ghost btn-sm" onclick="toggleAddNeighbor()">Cancel</button>
     </div>
-    <p class="dim">Restart the BBS core after changing neighbors so scheduled and RF connections use the new routes.</p>
+    <p class="dim">Saving neighbor settings restarts the BBS core so scheduled and RF connections use the new routes.</p>
     <input type="hidden" id="nbr-editing-call">
   </div>
 

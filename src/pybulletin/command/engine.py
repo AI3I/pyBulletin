@@ -90,6 +90,7 @@ LOG = logging.getLogger(__name__)
 
 # Maximum lines collected during message compose
 _MAX_BODY_LINES = 500
+_MAX_PRIVATE_RECIPIENTS = 10
 
 
 def _profile_field_error(key: str, value: str) -> str | None:
@@ -104,6 +105,26 @@ def _profile_field_error(key: str, value: str) -> str | None:
     if key == "locator" and value and not re.fullmatch(r"[A-R]{2}[0-9]{2}(?:[A-X]{2})?", value):
         return "Invalid locator: use a 4- or 6-character grid."
     return None
+
+
+def _private_recipients(raw: str) -> list[tuple[str, str]]:
+    """Parse comma-separated CALL[@BBS] targets for private mail."""
+    parts = [part.strip().upper() for part in raw.split(",")]
+    if len(parts) > _MAX_PRIVATE_RECIPIENTS:
+        raise ValueError(f"Use at most {_MAX_PRIVATE_RECIPIENTS} recipients.")
+    recipients: list[tuple[str, str]] = []
+    for part in parts:
+        call, separator, route = part.partition("@")
+        if not is_valid_call(call) or ("-" in call and int(call.rpartition("-")[2]) > 15):
+            raise ValueError(f"Invalid recipient: {part or '(empty)'}")
+        if separator and not route:
+            raise ValueError(f"Missing BBS after @ for {call}.")
+        if route and (len(route) > 64 or not re.fullmatch(r"[A-Z0-9-]+(?:\.[A-Z0-9-]+)*", route)):
+            raise ValueError(f"Invalid BBS route for {call}.")
+        target = (call, route)
+        if target not in recipients:
+            recipients.append(target)
+    return recipients
 
 
 class CommandEngine:
@@ -1130,11 +1151,22 @@ class CommandEngine:
             await self._s.send(s.get("error.aborted"))
             return
 
+        recipients: list[tuple[str, str]] = []
+        if msg_type == MSG_PRIVATE:
+            try:
+                recipients = _private_recipients(to_call)
+            except ValueError as exc:
+                await self._s.send(f"\r\n  {exc}\r\n")
+                return
+
         # --- At BBS (only for private mail) ---
         at_bbs = ""
         if msg_type == MSG_PRIVATE:
             await self._s.send(s.get("send.enter_at"))
             at_bbs = (await self._s._readline()).strip().upper()
+            if at_bbs and (len(at_bbs) > 64 or not re.fullmatch(r"[A-Z0-9-]+(?:\.[A-Z0-9-]+)*", at_bbs)):
+                await self._s.send("\r\n  Invalid At BBS route.\r\n")
+                return
 
         # --- Subject ---
         if not subject:
@@ -1153,6 +1185,9 @@ class CommandEngine:
 
         while len(body_lines) < _MAX_BODY_LINES:
             line = await self._s._readline()
+            if line.strip().upper() == "/AB":
+                await self._s.send(s.get("error.aborted"))
+                return
             # /EX or lone ctrl-Z ends composition
             if line.strip() in ("/EX", "/ex", "\x1a", "***"):
                 break
@@ -1164,17 +1199,24 @@ class CommandEngine:
                 return
 
         body = "\n".join(body_lines)
-        msg = Message(
-            msg_type=msg_type,
-            from_call=self._user.call,
-            to_call=to_call,
-            at_bbs=at_bbs,
-            subject=subject,
-            body=body,
-        )
-        msg_id = await self._store.insert_message(msg)
-        await self._s.send(s.get("send.saved", id=msg_id))
-        LOG.info("session: %s sent message %d to %s", self._user.call, msg_id, to_call)
+        targets = recipients if msg_type == MSG_PRIVATE else [(to_call, at_bbs)]
+        for call, route in targets:
+            msg = Message(
+                msg_type=msg_type,
+                from_call=self._user.call,
+                to_call=call,
+                at_bbs=route or at_bbs,
+                subject=subject,
+                body=body,
+            )
+            msg_id = await self._store.insert_message(msg)
+            if len(targets) == 1:
+                await self._s.send(s.get("send.saved", id=msg_id))
+            else:
+                await self._s.send(f"\r\n  Message {msg_id} saved for {call}.")
+            LOG.info("session: %s sent message %d to %s", self._user.call, msg_id, call)
+        if len(targets) > 1:
+            await self._s.send(f"\r\n  {len(targets)} private messages saved.\r\n")
 
     # ------------------------------------------------------------------
     # K n — kill message(s)

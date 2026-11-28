@@ -422,7 +422,8 @@ listen_port  = 6301
 call       = "AI3I-1"
 address    = "w1bbs.example.net:6301"
 protocol   = "b0"
-schedule   = "0 */4 * * *"   # UTC cron — every 4 hours
+schedule   = "0 0,2,4 * * *" # overnight, every two hours
+schedule_timezone = "America/New_York"
 categories = ["WW", "USA.NA"] # matching @ address areas; WW catches all
 enabled    = true
 ```
@@ -505,13 +506,16 @@ separate systemd service or listener.
 
 | Command | Description |
 |---------|-------------|
-| `S [call]` / `SP [call]` | Send personal mail |
+| `S [call[,call...]]` / `SP` | Send private mail to up to 10 recipients |
 | `SB [cat]` | Send bulletin |
 | `ST [call]` / `SN [call]` | Send NTS traffic |
 | `SC n call[@bbs]` | Copy message to another recipient |
 | `RP n` | Reply to message *n* (pre-fills To: and Re: subject) |
 
 End a message with `/EX` or `Ctrl-Z`. Abort with `/AB`.
+For multiple recipients, `S W1AAA,K9BBB@W3BBS` composes the text once and
+stores a separate message and BID for each recipient. The optional `At BBS`
+prompt supplies a route for recipients without their own `@BBS` suffix.
 
 ### Message Management
 
@@ -576,11 +580,15 @@ Its classic text exchange is separate from FBB; see the
 [KPC-9612 lab record](docs/kantronics-forwarding.md) for the no-radio test
 and remaining RF validation.
 
-**Outbound** connects are triggered by the cron schedule defined per neighbor, or manually with the `F` command.
+**Outbound** connects are triggered by the cron schedule defined per neighbor,
+or manually with the `F` command. New neighbors default to midnight, 2 a.m.,
+and 4 a.m. in `America/New_York`; set `schedule_timezone` to another IANA
+timezone if needed. Existing schedules without a timezone remain UTC.
+Invalid schedules do not initiate connections.
 The SYSOP neighbor list also has a **Connect RF** action for neighbors whose
 address is an AX.25 callsign. The web service sends that request to the core
 service, which owns the KISS link and AX.25 router. Restart the core service
-after changing neighbor settings in the web console.
+after changing neighbor settings outside the web console; web changes restart it automatically.
 
 Outbound selection uses the message's `@` address. A private message or NTS
 message takes the most specific matching neighbor route; a bulletin addressed

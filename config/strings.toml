@@ -114,13 +114,15 @@ RP n         reply to message n (pre-fills To: and Re: subject)\r
 """
 
 S = """\r
-S  / SP <call>             send personal mail to <call>\r
+S  / SP <call[,call...]>   send private mail to one or more calls\r
 SB <cat>                   send bulletin  (e.g. SB WX  or  SB ALL)\r
 ST / SN <call>             send NTS radiogram\r
 SC <msg#> <call[@bbs]>     copy message to another recipient\r
 RP <msg#>                  reply to a message (To: and Re: pre-filled)\r
 \r
 You will be prompted for To, At BBS, Subject, then body text.\r
+Each private recipient gets a separate message and BID.\r
+Use CALL@BBS to give one recipient a different route.\r
 End the body with /EX or Ctrl-Z (^Z) on a line by itself.\r
 Abort with /AB.\r
 """

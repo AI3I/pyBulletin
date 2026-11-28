@@ -49,6 +49,24 @@ async def test_neighbor_edit_preserves_telnet_feature_change(configured_app):
 
 
 @pytest.mark.asyncio
+async def test_neighbor_rejects_invalid_schedule_without_saving(configured_app):
+    app, base = configured_app
+    session = await app._sessions.create("N0SYS", PRIV_SYSOP)
+    response = await app.handle_request(_request(
+        "POST", "/api/neighbors", session.token,
+        {"call": "W3BBS", "address": "W3BBS", "schedule": "broken"},
+    ))
+    assert response.status == 400
+    assert load_config(str(base)).forward.neighbors == []
+    response = await app.handle_request(_request(
+        "POST", "/api/neighbors", session.token,
+        {"call": "W3BBS", "address": "W3BBS", "schedule_timezone": "Mars/Olympus_Mons"},
+    ))
+    assert response.status == 400
+    assert load_config(str(base)).forward.neighbors == []
+
+
+@pytest.mark.asyncio
 async def test_service_change_requires_current_password(configured_app, store):
     app, base = configured_app
     await store.upsert_user(User(
