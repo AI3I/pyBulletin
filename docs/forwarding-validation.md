@@ -9,7 +9,10 @@ The local TCP lab has also exchanged a bulletin and private messages in both
 directions with LinBPQ 6.0.26.1 using compressed B0. Run the remaining checks
 below before treating a BPQ link or an RF path as production-ready.
 
-For a local TCP-only LinBPQ instance, see the [LinBPQ lab](linbpq-lab.md).
+For a local TCP-only LinBPQ instance, run `bash scripts/linbpq_lab.sh setup`
+then `bash scripts/linbpq_lab.sh check`; see the [LinBPQ lab](linbpq-lab.md).
+The check covers B0 exchange and a mid-body disconnect with a real LinBPQ peer.
+It does not validate B1 resume, LinFBB, or an RF path.
 
 ## Prepare
 

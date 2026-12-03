@@ -12,7 +12,8 @@ These areas are ready for normal VPS or LAN deployment:
 - Telnet user access
 - SQLite store and retention timer
 - FBB ASCII forwarding between pyBulletin nodes
-- FBB compressed B0 forwarding with LinBPQ over TCP in the local lab
+- Repeatable FBB compressed B0 forwarding with LinBPQ over TCP in the isolated
+  local lab, including interrupted transfer and retry
 - KISS serial and KISS TCP configuration paths
 - Dire Wolf / soundmodem style TCP KISS integration
 - fail2ban filters for core and web authentication failures

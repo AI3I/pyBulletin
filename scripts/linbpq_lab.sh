@@ -73,7 +73,13 @@ elif [[ "$action" == shell ]]; then
         printf "LinBPQ is running inside this private shell. Use 127.0.0.1:18080 for its web UI.\n"
         bash
     ' bash "$lab_dir"
+elif [[ "$action" == check ]]; then
+    if [[ ! -x "$lab_dir/linbpq64" ]]; then
+        printf 'Run %s setup first.\n' "$0" >&2
+        exit 1
+    fi
+    exec unshare -Urn -- python3 "$(dirname "$0")/linbpq_interop.py" --binary "$lab_dir/linbpq64"
 else
-    printf 'Usage: %s [setup|run|shell]\n' "$0" >&2
+    printf 'Usage: %s [setup|run|shell|check]\n' "$0" >&2
     exit 2
 fi

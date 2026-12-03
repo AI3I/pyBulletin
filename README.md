@@ -610,6 +610,8 @@ neighbor. `categories` contains complete hierarchical `@` suffixes such as
 The table below describes protocol compatibility. The local LinBPQ TCP lab has
 exchanged compressed B0 mail in both directions. RF and LinFBB still need the
 [BPQ/RF validation checklist](docs/forwarding-validation.md).
+To rerun the isolated LinBPQ exchange and interrupted-transfer check, use
+`bash scripts/linbpq_lab.sh setup` followed by `bash scripts/linbpq_lab.sh check`.
 
 | Software | Protocol |
 |----------|----------|

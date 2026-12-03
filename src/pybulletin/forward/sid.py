@@ -1,7 +1,7 @@
 """FBB System Identification (SID) parsing and generation.
 
-The active forwarding session implements FBB ASCII and advertises FH only.
-Binary helpers remain experimental and are not advertised to peers.
+The active forwarding session implements FBB ASCII and compressed B0.
+B1 and B2 helpers remain experimental and are not advertised to peers.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 from .. import __version__
 
-# Only advertise the standard FBB ASCII mode implemented by ForwardSession.
+# Base flags for the FBB ASCII mode; generate() adds B for compressed B0.
 _OUR_FLAGS = "FH"
 
 # Pattern: [CALL(-SSID)?-SOFTWARE-FLAGS$]
